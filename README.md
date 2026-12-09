@@ -8,6 +8,7 @@
 | 방법 | 설명 |
 |---|---|
 | **Windows 실행 파일** | `release/WaveDromGUI.exe` 를 더블클릭. 설치 과정·압축 해제 없이 바로 뜨는 단일 실행 파일(약 3MB, 아이콘 포함). Windows 10/11 의 WebView2 런타임 사용(Win11 기본 내장). 설정은 `%APPDATA%` 아래 `WaveDromGUI/settings.json` 에만 저장 |
+| **macOS 앱** | `release/WaveDromGUI-mac.zip` 의 압축을 풀면 나오는 `WaveDromGUI.app` 을 실행 (Intel/Apple Silicon 공용). 서명·공증이 없어 처음에는 우클릭 → 열기, 또는 `xattr -cr WaveDromGUI.app` 이 필요할 수 있음 |
 | **브라우저** | `release/wavedrom-gui.html` 한 파일을 브라우저로 열기 (오프라인 동작) |
 | 개발 실행 | `npm install && npm start` |
 
@@ -35,6 +36,8 @@ npm start            # Electron 으로 실행 (개발용 셸)
 npm test             # 단위 테스트 + 브라우저 E2E 테스트
 xvfb-run -a node test/e2e/electron.mjs   # Electron 셸 테스트 (Linux)
 npm run dist:win     # Windows 단일 exe 빌드 (Neutralinojs, 리소스 내장) → release/WaveDromGUI.exe
+npm run dist:mac     # macOS 앱 번들 빌드 → release/WaveDromGUI-mac.zip (Linux/macOS 에서 실행, zip 필요)
+WDG_NEU=mac xvfb-run -a node test/e2e/neutralino.mjs   # macOS 번들과 같은 배치를 Linux 바이너리로 자체 테스트
 xvfb-run -a node test/e2e/neutralino.mjs # 같은 내장 빌드의 Linux 바이너리로 열기/저장/설정 자체 테스트
 npm run dist:win-electron   # (선택) 예전 Electron 포터블 exe → release-build/
 WDG_APP=$PWD/release-build/win-unpacked/resources/app.asar xvfb-run -a node test/e2e/electron.mjs   # 패키징된 앱 검증
@@ -61,4 +64,4 @@ release/             배포용 빌드 결과물
 
 - Neutralino: 리소스 내장 바이너리에서 렌더링, 파일 인자 열기, 저장, 바이너리 쓰기, 설정 저장, 실행 파일 옆에 부가 파일을 만들지 않음.
 
-Windows 실행 파일은 Linux 에서 교차 빌드한 것으로, 같은 내장 빌드의 Linux 바이너리로 테스트했습니다 (Windows 에서 직접 실행해 검증하지는 않았습니다). 코드 서명이 없어 처음 실행 시 SmartScreen 경고가 나올 수 있습니다.
+Windows 실행 파일은 Linux 에서 교차 빌드한 것으로, 같은 내장 빌드의 Linux 바이너리로 테스트했습니다 (Windows 에서 직접 실행해 검증하지는 않았습니다). macOS 앱도 같은 방식으로 Linux 에서 만들었고 macOS 에서 직접 실행해 보지는 않았습니다. 코드 서명이 없어 처음 실행 시 SmartScreen 경고가 나올 수 있습니다.

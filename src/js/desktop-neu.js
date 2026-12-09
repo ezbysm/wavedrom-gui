@@ -72,7 +72,14 @@ export async function createNeuDesktop() {
         },
         setState(st) { N.window.setTitle(st.title).catch(() => {}); },
         async closeNow() { await flushNow(); await N.app.exit(); },
-        onCommand(cb) { N.events.on('windowClose', () => cb('close-request')); }
+        onCommand(cb) {
+            N.events.on('windowClose', () => cb('close-request'));
+            if (window.NL_OS === 'Darwin' && N.window.setMainMenu) {
+                // macOS: 앱 메뉴에 종료(⌘Q)만 둔다. 저장 확인을 거치도록 창 닫기와 같은 경로로 보낸다.
+                N.events.on('mainMenuItemClicked', (e) => { if (e && e.detail && e.detail.id === 'quit') { cb('close-request'); } });
+                N.window.setMainMenu([{ id: 'app', text: 'WaveDrom GUI', menuItems: [{ id: 'quit', text: 'WaveDrom GUI 종료', shortcut: 'q' }] }]).catch(() => {});
+            }
+        }
     };
 }
 
