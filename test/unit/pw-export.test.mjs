@@ -108,7 +108,7 @@ test('내보내기: 옵션 정규화, 배경색, 출력 크기 제한, SVG 배�
   const o = X.normalizeExport({ scale: 30, bg: 'nope', bgColor: 'red', padding: -4, quality: 500, format: 'gif' });
   assert.deepEqual([o.scale, o.bg, o.bgColor, o.padding, o.quality, o.format], [100, 'auto', '#ffffff', 0, 100, 'png']);
   assert.equal(X.normalizeExport({ scale: 333.4 }).scale, 333);
-  const bg = (b, dark, f) => X.backgroundOf(X.normalizeExport({ bg: b, bgColor: '#123456' }), dark, f);
+  const bg = (b, dark, f) => X.backgroundOf(X.normalizeExport({ bg: b, bgColor: '#123456' }), dark ? '#1f1f1f' : null, f);
   assert.equal(bg('auto', false, 'png'), '#ffffff');
   assert.equal(bg('auto', true, 'png'), '#1f1f1f');
   assert.equal(bg('transparent', false, 'png'), null);
@@ -123,4 +123,14 @@ test('내보내기: 옵션 정규화, 배경색, 출력 크기 제한, SVG 배�
   assert.equal(X.styleSVG(svg, 200, 90, 5, '#fff'),
     '<svg id="svgcontent_0" xmlns="http://www.w3.org/2000/svg" height="100" viewBox="-5 -5 210 100" width="210" class="WaveDrom"><rect x="-5" y="-5" width="210" height="100" fill="#fff"/><g/></svg>');
   assert.ok(X.styleSVG(svg, 200, 90, 0, '#000').includes('<rect x="0" y="0" width="200" height="90" fill="#000"/><g/>'));
+  // WaveDrom 이 실제로 넣는 배경 사각형을 찾아 떼어 낸다 (모든 스킨)
+  for (const s of ['default', 'narrow', 'narrower', 'narrowerer', 'lowkey', 'dark']) {
+    const sk = require('wavedrom/skins/' + s + '.js');
+    const out = wavedrom.onml.stringify(wavedrom.renderAny(0, { signal: [{ name: 'a', wave: '01=.', data: ['x'], over: '.1.0' }], config: { skin: s } }, sk));
+    assert.equal(X.skinBackground(out), s === 'dark' ? '#1f1f1f' : 'white', s);
+    const stripped = X.stripBackground(out);
+    assert.equal(X.skinBackground(stripped), null, s);
+    assert.ok(out.length - stripped.length > 40 && stripped.includes('stroke:none;fill:'), s); // over/under 의 색 사각형은 남는다
+    assert.equal(X.styleSVG(out, 100, 50, 0, null), stripped, s);
+  }
 });

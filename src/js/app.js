@@ -13,7 +13,7 @@ import { helpHTML } from './help.js';
 import { createNeuDesktop, runSelfTest } from './desktop-neu.js';
 import { openPwEditor, pwEditor } from './pwedit.js';
 import { pwText } from './pw.js';
-import { normalizeExport, backgroundOf, outputSize, styleSVG, rasterize } from './export.js';
+import { normalizeExport, backgroundOf, outputSize, styleSVG, skinBackground, rasterize } from './export.js';
 
 const SKINS = Object.assign({}, skDefault, skNarrow, skNarrower, skNarrowerer, skLowkey, skDark);
 const YO = 30;
@@ -1298,13 +1298,13 @@ function svgSize() {
 function buildSVG(o) {
     const size = svgSize();
     let svg = renderSVGString(S.doc);
-    if (o.svgStyled && size) { svg = styleSVG(svg, size.w, size.h, o.padding, backgroundOf(o, S.G.dark, 'svg')); }
+    if (o.svgStyled && size) { svg = styleSVG(svg, size.w, size.h, o.padding, backgroundOf(o, skinBackground(svg), 'svg')); }
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + svg;
 }
 function buildRaster(o, format) {
     const size = svgSize();
     if (!size) { throw new Error('그릴 다이어그램이 없습니다'); }
-    return rasterize(renderSVGString(S.doc), size.w, size.h, o, S.G.dark, format);
+    return rasterize(renderSVGString(S.doc), size.w, size.h, o, format);
 }
 async function exportImage(format, opts) {
     const o = opts || exportOpts();
@@ -1339,7 +1339,7 @@ async function exportDialog() {
         + '<label class="ex-c">배경색</label><input id="exBgColor" class="ex-c" type="color">'
         + '<label class="ex-s">여백</label><div class="ex-s ex-line"><input id="exPad" type="number" min="0" max="500" step="1"> px <span class="hint">(100% 기준)</span></div>'
         + '<label class="ex-j">JPEG 품질</label><div class="ex-j ex-line"><input id="exQuality" type="range" min="10" max="100" step="1"> <span id="exQualityLabel"></span></div>'
-        + '<label class="ex-v"></label><label class="ex-v ex-check"><input id="exSvgStyled" type="checkbox"> SVG 에도 배경·여백 넣기</label>'
+        + '<label class="ex-v"></label><label class="ex-v ex-check"><input id="exSvgStyled" type="checkbox"> SVG 에도 배경·여백 설정 적용 <span class="hint">(끄면 WaveDrom 원본 그대로)</span></label>'
         + '</div>'
         + '<div class="ex-side"><div id="exPreview" class="ex-preview"></div><div id="exInfo" class="ex-info"></div></div>'
         + '</div><p class="p-help">이 설정은 저장되어 툴바의 <b>SVG</b> / <b>PNG</b> 버튼에도 그대로 적용됩니다.</p>';
@@ -1365,7 +1365,9 @@ async function exportDialog() {
         const show = (cls, on) => { for (const el of box.querySelectorAll('.' + cls)) { el.hidden = !on; } };
         show('ex-r', raster); show('ex-j', fmt === 'jpeg'); show('ex-v', fmt === 'svg'); show('ex-s', styled); show('ex-c', styled && o.bg === 'custom');
         for (const b of box.querySelectorAll('[data-scale]')) { b.classList.toggle('on', Number(b.dataset.scale) === o.scale); }
-        const bg = styled ? backgroundOf(o, S.G.dark, fmt) : null;
+        const raw = renderSVGString(S.doc);
+        const skinBg = skinBackground(raw);
+        const bg = styled ? backgroundOf(o, skinBg, fmt) : skinBg; // 손대지 않는 SVG 는 WaveDrom 의 배경 그대로
         const pad = styled ? o.padding : 0;
         const notes = [];
         if (raster) { notes.push(out.w + ' × ' + out.h + ' px'); if (out.limited) { notes.push('⚠ 너무 커서 ' + out.scale + '% 로 줄여 내보냅니다'); } }
@@ -1377,7 +1379,7 @@ async function exportDialog() {
         q('exInfo').dataset.h = raster ? out.h : size.h + 2 * pad;
         q('exInfo').dataset.bg = bg || 'transparent';
         const my = ++token;
-        const svg = styleSVG(renderSVGString(S.doc), size.w, size.h, pad, bg);
+        const svg = styled ? styleSVG(raw, size.w, size.h, pad, bg) : raw;
         const img = new Image();
         img.onload = () => { if (my === token) { q('exPreview').replaceChildren(img); } };
         img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
@@ -2125,7 +2127,11 @@ window.__app = {
     // 테스트용: 현재 내보내기 설정으로 만든 이미지의 크기와 왼쪽 위 픽셀
     async exportProbe(format) {
         const r = await buildRaster(exportOpts(), format || 'png');
-        return { w: r.w, h: r.h, px: [...r.canvas.getContext('2d').getImageData(0, 0, 1, 1).data] };
+        const ctx = r.canvas.getContext('2d');
+        const all = ctx.getImageData(0, 0, r.w, r.h).data;
+        let clear = 0;
+        for (let i = 3; i < all.length; i += 4) { if (all[i] === 0) { clear++; } }
+        return { w: r.w, h: r.h, px: [...ctx.getImageData(0, 0, 1, 1).data], clear: clear / (r.w * r.h) }; // clear: 완전히 투명한 픽셀의 비율
     },
     getDoc: () => M.clone(S.doc),
     load: (doc) => { S.filePath = null; setDoc(M.clone(doc)); },

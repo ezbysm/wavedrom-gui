@@ -24,8 +24,9 @@ export function normalizeExport(o) {
 }
 
 // 실제 배경색. null = 투명. JPEG 는 투명을 담을 수 없으므로 항상 색이 있다.
-export function backgroundOf(o, dark, format) {
-    const auto = dark ? '#1f1f1f' : '#ffffff';
+// skinBg: WaveDrom 이 그 스킨에 넣는 배경색 (skinBackground 로 얻는다)
+export function backgroundOf(o, skinBg, format) {
+    const auto = skinBg || '#ffffff';
     if (o.bg === 'white') { return '#ffffff'; }
     if (o.bg === 'custom') { return o.bgColor; }
     if (o.bg === 'transparent') { return format === 'jpeg' ? auto : null; }
@@ -42,8 +43,14 @@ export function outputSize(w, h, o) {
     return { scale: Math.round(s * 100), w: Math.ceil(bw * s), h: Math.ceil(bh * s), baseW: bw, baseH: bh, limited };
 }
 
-// SVG 문자열에 여백과 배경 사각형을 넣는다 (bg = null 이면 배경 없음)
+// WaveDrom 은 SVG 맨 앞에 그림 전체를 덮는 배경 사각형(스킨 배경색)을 항상 넣는다.
+const BG_RECT = /<rect width="[\d.]+" height="[\d.]+" style="stroke:none;fill:([^";]*)"\s*(?:\/>|><\/rect>)/;
+export function skinBackground(svg) { const m = BG_RECT.exec(svg); return m ? m[1] : null; }
+export function stripBackground(svg) { return svg.replace(BG_RECT, ''); }
+
+// WaveDrom 의 배경 사각형을 떼어 내고, 여백과 지정한 배경을 넣는다 (bg = null 이면 투명)
 export function styleSVG(svg, w, h, padding, bg) {
+    svg = stripBackground(svg);
     if (!padding && !bg) { return svg; }
     const p = padding || 0;
     const W = w + 2 * p, H = h + 2 * p;
@@ -60,10 +67,10 @@ export function styleSVG(svg, w, h, padding, bg) {
 }
 
 // SVG → PNG/JPEG. 결과: { base64, mime, w, h }
-export async function rasterize(svg, w, h, o, dark, format) {
+export async function rasterize(svg, w, h, o, format) {
     const size = outputSize(w, h, o);
-    const bg = backgroundOf(o, dark, format);
-    const src = styleSVG(svg, w, h, o.padding, null);
+    const bg = backgroundOf(o, skinBackground(svg), format);
+    const src = styleSVG(svg, w, h, o.padding, null); // 배경은 캔버스에 직접 칠한다
     const img = new Image();
     await new Promise((res, rej) => {
         img.onload = res; img.onerror = () => rej(new Error('SVG 이미지를 만들 수 없습니다'));

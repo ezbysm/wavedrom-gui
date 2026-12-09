@@ -831,6 +831,12 @@ await step('내보내기 설정: 크기(배율·픽셀), 배경(자동/투명/�
     assert.equal(p.name, 'diagram.png');
     assert.deepEqual(dims(p.buf), { w: Math.ceil((size.w + 20) * 3.5), h: Math.ceil((size.h + 20) * 3.5), type: 6 });
     assert.equal((await page.evaluate(() => window.__app.exportProbe())).px[3], 0); // 투명
+    // 여백을 없애도 파형 밖은 전부 투명해야 한다 (WaveDrom 이 넣는 배경 사각형까지 제거)
+    await page.evaluate(() => { const o = JSON.parse(localStorage.getItem('wdg.export')); o.padding = 0; localStorage.setItem('wdg.export', JSON.stringify(o)); });
+    let pr = await page.evaluate(() => window.__app.exportProbe());
+    assert.equal(pr.px[3], 0);
+    assert.ok(pr.clear > 0.5 && pr.clear < 0.98, '투명 픽셀 비율 ' + pr.clear);
+    await page.evaluate(() => { const o = JSON.parse(localStorage.getItem('wdg.export')); o.padding = 10; localStorage.setItem('wdg.export', JSON.stringify(o)); });
     // 설정이 저장되어 툴바 PNG 버튼과 새로 고침 뒤에도 유지된다
     p = await grab(() => page.click('[data-cmd=exportPNG]'), 'ex-quick.png');
     assert.equal(dims(p.buf).w, Math.ceil((size.w + 20) * 3.5));
@@ -874,6 +880,13 @@ await step('내보내기 설정: 크기(배율·픽셀), 배경(자동/투명/�
     await page.evaluate(() => { localStorage.removeItem('wdg.export'); });
     await load({ signal: [{ name: 'clk', wave: 'p...' }], config: { skin: 'dark' } });
     assert.deepEqual((await page.evaluate(() => window.__app.exportProbe())).px, [31, 31, 31, 255]);
+    await page.evaluate(() => { localStorage.setItem('wdg.export', JSON.stringify({ bg: 'transparent' })); });
+    pr = await page.evaluate(() => window.__app.exportProbe());
+    assert.ok(pr.px[3] === 0 && pr.clear > 0.5, '어두운 스킨 투명 ' + pr.clear);
+    await page.evaluate(() => { localStorage.setItem('wdg.export', JSON.stringify({ bg: 'white' })); });
+    pr = await page.evaluate(() => window.__app.exportProbe());
+    assert.deepEqual([pr.px, pr.clear], [[255, 255, 255, 255], 0]);
+    await page.evaluate(() => { localStorage.removeItem('wdg.export'); });
     // 닫기(Esc)는 아무것도 내보내지 않는다
     await page.click('[data-cmd=exportDialog]');
     await key('Escape');
