@@ -25,7 +25,7 @@ function buildMenu() {
         { label: '파일(&F)', submenu: [
             item('새 파일', 'new', 'Ctrl+N'), item('열기…', 'open', 'Ctrl+O'), { type: 'separator' },
             item('저장', 'save', 'Ctrl+S'), item('다른 이름으로 저장…', 'saveAs', 'Ctrl+Shift+S'), { type: 'separator' },
-            item('SVG로 내보내기…', 'exportSVG'), item('PNG로 내보내기…', 'exportPNG'), { type: 'separator' },
+            item('SVG로 내보내기…', 'exportSVG'), item('PNG로 내보내기…', 'exportPNG'), item('내보내기 설정…', 'exportDialog', 'Ctrl+Shift+E'), { type: 'separator' },
             { label: '끝내기', role: 'quit' }
         ] },
         { label: '편집(&E)', submenu: [

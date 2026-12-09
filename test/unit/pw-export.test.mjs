@@ -99,3 +99,28 @@ test('pw: 프리셋은 0~1 범위의 연속된 선 하나이고 WaveDrom 으로 
   assert.equal(P.serializePw(P.preset('pulse', 2, 2)), 'M 0 0 H 1 V 1 H 2 V 0 H 3 V 1 H 4 V 0');
   assert.equal(P.serializePw(P.preset('saw', 2, 2)), 'M 0 0 L 2 1 V 0 L 4 1 V 0');
 });
+
+// ───────── 내보내기 옵션 ─────────
+import * as X from '../../src/js/export.js';
+
+test('내보내기: 옵션 정규화, 배경색, 출력 크기 제한, SVG 배경·여백', () => {
+  assert.deepEqual(X.normalizeExport(undefined), X.EXPORT_DEFAULTS);
+  const o = X.normalizeExport({ scale: 30, bg: 'nope', bgColor: 'red', padding: -4, quality: 500, format: 'gif' });
+  assert.deepEqual([o.scale, o.bg, o.bgColor, o.padding, o.quality, o.format], [100, 'auto', '#ffffff', 0, 100, 'png']);
+  assert.equal(X.normalizeExport({ scale: 333.4 }).scale, 333);
+  const bg = (b, dark, f) => X.backgroundOf(X.normalizeExport({ bg: b, bgColor: '#123456' }), dark, f);
+  assert.equal(bg('auto', false, 'png'), '#ffffff');
+  assert.equal(bg('auto', true, 'png'), '#1f1f1f');
+  assert.equal(bg('transparent', false, 'png'), null);
+  assert.equal(bg('transparent', true, 'jpeg'), '#1f1f1f');
+  assert.equal(bg('white', true, 'png'), '#ffffff');
+  assert.equal(bg('custom', false, 'jpeg'), '#123456');
+  assert.deepEqual(X.outputSize(200, 100, X.normalizeExport({ scale: 250, padding: 10 })), { scale: 250, w: 550, h: 300, baseW: 220, baseH: 120, limited: false });
+  const big = X.outputSize(2000, 500, X.normalizeExport({ scale: 5000 }));
+  assert.ok(big.limited && big.w <= X.MAX_SIDE && big.w * big.h <= X.MAX_AREA && big.scale >= 100);
+  const svg = '<svg id="svgcontent_0" xmlns="http://www.w3.org/2000/svg" height="90" viewBox="0 0 200 90" width="200" class="WaveDrom"><g/></svg>';
+  assert.equal(X.styleSVG(svg, 200, 90, 0, null), svg);
+  assert.equal(X.styleSVG(svg, 200, 90, 5, '#fff'),
+    '<svg id="svgcontent_0" xmlns="http://www.w3.org/2000/svg" height="100" viewBox="-5 -5 210 100" width="210" class="WaveDrom"><rect x="-5" y="-5" width="210" height="100" fill="#fff"/><g/></svg>');
+  assert.ok(X.styleSVG(svg, 200, 90, 0, '#000').includes('<rect x="0" y="0" width="200" height="90" fill="#000"/><g/>'));
+});

@@ -13,6 +13,7 @@ import { helpHTML } from './help.js';
 import { createNeuDesktop, runSelfTest } from './desktop-neu.js';
 import { openPwEditor, pwEditor } from './pwedit.js';
 import { pwText } from './pw.js';
+import { normalizeExport, backgroundOf, outputSize, styleSVG, rasterize } from './export.js';
 
 const SKINS = Object.assign({}, skDefault, skNarrow, skNarrower, skNarrowerer, skLowkey, skDark);
 const YO = 30;
@@ -1230,31 +1231,9 @@ const cmd = {
         const w = $('canvasWrap').clientWidth - 60;
         setZoom(Math.max(0.5, Math.min(3, w / S.G.width)));
     },
-    async exportSVG() {
-        const svg = '<?xml version="1.0" encoding="UTF-8"?>\n' + renderSVGString(S.doc);
-        await exportFile(baseName() + '.svg', 'SVG', ['svg'], svg, false);
-    },
-    async exportPNG() {
-        const svg = renderSVGString(S.doc);
-        const el = $('render').querySelector('svg');
-        const w = Number(el.getAttribute('width'));
-        const ht = Number(el.getAttribute('height'));
-        const scale = 2;
-        const img = new Image();
-        const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-        try {
-            await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('SVG 이미지를 만들 수 없습니다')); img.src = url; });
-            const cv = document.createElement('canvas');
-            cv.width = Math.ceil(w * scale);
-            cv.height = Math.ceil(ht * scale);
-            const ctx = cv.getContext('2d');
-            ctx.fillStyle = S.G.dark ? '#1f1f1f' : '#fff';
-            ctx.fillRect(0, 0, cv.width, cv.height);
-            ctx.drawImage(img, 0, 0, cv.width, cv.height);
-            const b64 = cv.toDataURL('image/png').split(',')[1];
-            await exportFile(baseName() + '.png', 'PNG', ['png'], b64, true);
-        } catch (e) { toast('PNG 내보내기 실패: ' + e.message); }
-    },
+    async exportSVG() { await exportImage('svg'); },
+    async exportPNG() { await exportImage('png'); },
+    exportDialog() { return exportDialog(); },
     help() { modal(helpHTML, [{ label: '닫기', value: true, primary: true }]); }
 };
 
@@ -1308,6 +1287,123 @@ function loadText(text, name, path) {
     }
 }
 
+// ───────────────────────── 이미지 내보내기 ─────────────────────────
+
+const exportOpts = () => normalizeExport(LS.get('export', {}));
+function svgSize() {
+    const el = $('render').querySelector('svg');
+    return el ? { w: Number(el.getAttribute('width')), h: Number(el.getAttribute('height')) } : null;
+}
+// 저장된 내보내기 설정으로 SVG 문자열 / 래스터 이미지를 만든다
+function buildSVG(o) {
+    const size = svgSize();
+    let svg = renderSVGString(S.doc);
+    if (o.svgStyled && size) { svg = styleSVG(svg, size.w, size.h, o.padding, backgroundOf(o, S.G.dark, 'svg')); }
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + svg;
+}
+function buildRaster(o, format) {
+    const size = svgSize();
+    if (!size) { throw new Error('그릴 다이어그램이 없습니다'); }
+    return rasterize(renderSVGString(S.doc), size.w, size.h, o, S.G.dark, format);
+}
+async function exportImage(format, opts) {
+    const o = opts || exportOpts();
+    try {
+        if (format === 'svg') { await exportFile(baseName() + '.svg', 'SVG', ['svg'], buildSVG(o), false); return; }
+        const r = await buildRaster(o, format);
+        if (format === 'jpeg') { await exportFile(baseName() + '.jpg', 'JPEG', ['jpg', 'jpeg'], r.base64, true); }
+        else { await exportFile(baseName() + '.png', 'PNG', ['png'], r.base64, true); }
+    } catch (e) { toast((format === 'svg' ? 'SVG' : format === 'jpeg' ? 'JPEG' : 'PNG') + ' 내보내기 실패: ' + e.message); }
+}
+async function copyImage(o) {
+    try {
+        const r = await buildRaster(o, 'png');
+        const blob = await new Promise((res) => r.canvas.toBlob(res, 'image/png'));
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        toast('이미지를 클립보드에 복사했습니다 (' + r.w + ' × ' + r.h + ')');
+    } catch (e) { toast('클립보드 복사 실패: ' + ((e && e.message) || e)); }
+}
+
+// 내보내기 설정 창. 바꾼 값은 바로 저장되어 툴바의 SVG / PNG 버튼에도 적용된다.
+async function exportDialog() {
+    const size = svgSize();
+    if (!size) { toast('내보낼 다이어그램이 없습니다'); return; }
+    let o = exportOpts();
+    const opt = (list, cur) => list.map(([v, t]) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + t + '</option>').join('');
+    const html = '<h2>이미지 내보내기</h2><div class="ex">'
+        + '<div class="ex-form">'
+        + '<label>형식</label><select id="exFormat">' + opt([['png', 'PNG (권장)'], ['jpeg', 'JPEG'], ['svg', 'SVG (벡터)']], o.format) + '</select>'
+        + '<label class="ex-r">크기</label><div class="ex-r ex-line"><input id="exScale" type="number" min="100" step="10"> % <span class="ex-quick">' + [100, 200, 300, 400].map((v) => '<button type="button" data-scale="' + v + '">' + v + '%</button>').join('') + '</span></div>'
+        + '<label class="ex-r">가로 × 세로</label><div class="ex-r ex-line"><input id="exW" type="number" min="1" step="1"> × <input id="exH" type="number" min="1" step="1"> px</div>'
+        + '<label class="ex-s">배경</label><select id="exBg" class="ex-s">' + opt([['auto', '자동 (스킨에 맞춤)'], ['transparent', '투명'], ['white', '흰색'], ['custom', '색 지정']], o.bg) + '</select>'
+        + '<label class="ex-c">배경색</label><input id="exBgColor" class="ex-c" type="color">'
+        + '<label class="ex-s">여백</label><div class="ex-s ex-line"><input id="exPad" type="number" min="0" max="500" step="1"> px <span class="hint">(100% 기준)</span></div>'
+        + '<label class="ex-j">JPEG 품질</label><div class="ex-j ex-line"><input id="exQuality" type="range" min="10" max="100" step="1"> <span id="exQualityLabel"></span></div>'
+        + '<label class="ex-v"></label><label class="ex-v ex-check"><input id="exSvgStyled" type="checkbox"> SVG 에도 배경·여백 넣기</label>'
+        + '</div>'
+        + '<div class="ex-side"><div id="exPreview" class="ex-preview"></div><div id="exInfo" class="ex-info"></div></div>'
+        + '</div><p class="p-help">이 설정은 저장되어 툴바의 <b>SVG</b> / <b>PNG</b> 버튼에도 그대로 적용됩니다.</p>';
+    const done = modal(html, [{ label: '내보내기', value: 'export', primary: true }, { label: '클립보드에 복사', value: 'copy' }, { label: '닫기', value: false }]);
+    const box = $('modalBox');
+    const q = (id) => box.querySelector('#' + id);
+    let token = 0;
+    const update = async (from) => {
+        o = normalizeExport(o);
+        LS.set('export', o);
+        const fmt = o.format;
+        const raster = fmt !== 'svg';
+        const out = outputSize(size.w, size.h, o);
+        if (from !== 'scale') { q('exScale').value = o.scale; }
+        if (from !== 'w') { q('exW').value = out.w; }
+        if (from !== 'h') { q('exH').value = out.h; }
+        q('exBgColor').value = o.bgColor;
+        if (from !== 'pad') { q('exPad').value = o.padding; }
+        q('exQuality').value = o.quality;
+        q('exQualityLabel').textContent = o.quality + '%';
+        q('exSvgStyled').checked = o.svgStyled;
+        const styled = raster || o.svgStyled;
+        const show = (cls, on) => { for (const el of box.querySelectorAll('.' + cls)) { el.hidden = !on; } };
+        show('ex-r', raster); show('ex-j', fmt === 'jpeg'); show('ex-v', fmt === 'svg'); show('ex-s', styled); show('ex-c', styled && o.bg === 'custom');
+        for (const b of box.querySelectorAll('[data-scale]')) { b.classList.toggle('on', Number(b.dataset.scale) === o.scale); }
+        const bg = styled ? backgroundOf(o, S.G.dark, fmt) : null;
+        const pad = styled ? o.padding : 0;
+        const notes = [];
+        if (raster) { notes.push(out.w + ' × ' + out.h + ' px'); if (out.limited) { notes.push('⚠ 너무 커서 ' + out.scale + '% 로 줄여 내보냅니다'); } }
+        else { notes.push((size.w + 2 * pad) + ' × ' + (size.h + 2 * pad) + ' (벡터, 크기 제한 없음)'); }
+        notes.push(bg ? '배경 ' + bg : '배경 투명');
+        if (fmt === 'jpeg' && o.bg === 'transparent') { notes.push('⚠ JPEG 는 투명을 지원하지 않아 배경색으로 채웁니다'); }
+        q('exInfo').textContent = notes.join(' · ');
+        q('exInfo').dataset.w = raster ? out.w : size.w + 2 * pad;
+        q('exInfo').dataset.h = raster ? out.h : size.h + 2 * pad;
+        q('exInfo').dataset.bg = bg || 'transparent';
+        const my = ++token;
+        const svg = styleSVG(renderSVGString(S.doc), size.w, size.h, pad, bg);
+        const img = new Image();
+        img.onload = () => { if (my === token) { q('exPreview').replaceChildren(img); } };
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    };
+    const num = (id) => Number(q(id).value);
+    const base = () => ({ w: size.w + 2 * o.padding, h: size.h + 2 * o.padding });
+    q('exFormat').onchange = () => { o.format = q('exFormat').value; update(); };
+    q('exScale').oninput = () => { if (num('exScale') >= 100) { o.scale = num('exScale'); update('scale'); } };
+    q('exScale').onchange = () => { o.scale = num('exScale'); update(); };
+    q('exW').oninput = () => { if (num('exW') >= base().w) { o.scale = num('exW') / base().w * 100; update('w'); } };
+    q('exH').oninput = () => { if (num('exH') >= base().h) { o.scale = num('exH') / base().h * 100; update('h'); } };
+    q('exW').onchange = q('exH').onchange = () => update();
+    for (const b of box.querySelectorAll('[data-scale]')) { b.onclick = () => { o.scale = Number(b.dataset.scale); update(); }; }
+    q('exBg').onchange = () => { o.bg = q('exBg').value; update(); };
+    q('exBgColor').oninput = () => { o.bgColor = q('exBgColor').value; update(); };
+    q('exPad').oninput = () => { o.padding = num('exPad'); update('pad'); };
+    q('exPad').onchange = () => update();
+    q('exQuality').oninput = () => { o.quality = num('exQuality'); update(); };
+    q('exSvgStyled').onchange = () => { o.svgStyled = q('exSvgStyled').checked; update(); };
+    update();
+    const act = await done;
+    o = normalizeExport(o);
+    if (act === 'export') { await exportImage(o.format, o); }
+    else if (act === 'copy') { await copyImage(o); }
+}
+
 function download(name, data, isBase64, mime) {
     const blob = isBase64
         ? new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: mime })
@@ -1323,7 +1419,7 @@ async function exportFile(name, label, exts, data, isBase64) {
         const r = await desktop.saveAs({ defaultName: name, filters: [{ name: label, extensions: exts }], data, base64: isBase64 });
         if (r) { toast('내보냄: ' + r.name); }
     } else {
-        download(name, data, isBase64, exts[0] === 'svg' ? 'image/svg+xml' : 'image/png');
+        download(name, data, isBase64, exts[0] === 'svg' ? 'image/svg+xml' : exts[0] === 'jpg' ? 'image/jpeg' : 'image/png');
         toast('내보냄: ' + name);
     }
 }
@@ -1816,7 +1912,7 @@ function onKey(e) {
     // 전역 단축키
     if (mod && !e.altKey) {
         const kl = k.toLowerCase();
-        const map = { s: e.shiftKey ? 'saveAs' : 'save', o: 'open', n: 'new' };
+        const map = { s: e.shiftKey ? 'saveAs' : 'save', o: 'open', n: 'new', e: e.shiftKey ? 'exportDialog' : undefined };
         if (map[kl]) { e.preventDefault(); commitInline(); if (document.activeElement === $('code')) { applyCode(); } cmd[map[kl]](); return; }
         if (k === '=' || k === '+') { e.preventDefault(); cmd.zoomIn(); return; }
         if (k === '-') { e.preventDefault(); cmd.zoomOut(); return; }
@@ -2026,6 +2122,11 @@ function init() {
 // 테스트/자동화용 훅
 window.__app = {
     S, M, cmd, setDoc, refresh, stringify, openPw, pwEditor,
+    // 테스트용: 현재 내보내기 설정으로 만든 이미지의 크기와 왼쪽 위 픽셀
+    async exportProbe(format) {
+        const r = await buildRaster(exportOpts(), format || 'png');
+        return { w: r.w, h: r.h, px: [...r.canvas.getContext('2d').getImageData(0, 0, 1, 1).data] };
+    },
     getDoc: () => M.clone(S.doc),
     load: (doc) => { S.filePath = null; setDoc(M.clone(doc)); },
     pt(x, y) { const r = $('stage').getBoundingClientRect(); return { x: r.left + x * S.zoom, y: r.top + y * S.zoom }; },

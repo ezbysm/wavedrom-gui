@@ -788,6 +788,98 @@ await step('pw 그리기: 경로 텍스트 동기화, 프리셋, 편집 불가 �
     assert.equal((await doc()).signal[0].wave, 'p...');
 });
 
+await step('내보내기 설정: 크기(배율·픽셀), 배경(자동/투명/흰색/색), 여백, JPEG, SVG, 설정 유지', async () => {
+    await load({ signal: [{ name: 'clk', wave: 'p...' }, { name: 'd', wave: 'x=.x', data: ['A'] }] });
+    const size = await page.evaluate(() => { const e = document.querySelector('#render svg'); return { w: +e.getAttribute('width'), h: +e.getAttribute('height') }; });
+    const dims = (buf) => ({ w: buf.readUInt32BE(16), h: buf.readUInt32BE(20), type: buf[25] });
+    const grab = async (action, name) => { const [dl] = await Promise.all([page.waitForEvent('download'), action()]); const f = join(out, name); await dl.saveAs(f); return { buf: readFileSync(f), name: dl.suggestedFilename() }; };
+    const ex = (id) => page.locator('#modalBox #' + id);
+    const info = () => page.evaluate(() => Object.assign({ text: document.getElementById('exInfo').textContent }, document.getElementById('exInfo').dataset));
+    const modalBtn = (label) => page.click(`#modalBox .m-btns button:has-text("${label}")`);
+    await page.evaluate(() => { window.__app.S.fileName = 'diagram.json5'; }); // (이 환경의 헤드리스 Chromium 은 한글 다운로드 이름을 'download' 로 바꾼다)
+    // 기본값: 200%, 배경 자동(흰색)
+    let p = await grab(() => page.click('[data-cmd=exportPNG]'), 'ex-default.png');
+    assert.deepEqual(dims(p.buf), { w: size.w * 2, h: size.h * 2, type: 6 });
+    assert.deepEqual((await page.evaluate(() => window.__app.exportProbe())).px, [255, 255, 255, 255]);
+    // 설정 창
+    await key('Control+Shift+E');
+    await page.waitForSelector('#modal:not([hidden])');
+    assert.equal(await ex('exScale').inputValue(), '200');
+    assert.equal(await ex('exW').inputValue(), String(size.w * 2));
+    await page.click('#modalBox [data-scale="100"]');
+    assert.equal(await ex('exW').inputValue(), String(size.w));
+    assert.equal(await ex('exH').inputValue(), String(size.h));
+    await ex('exScale').fill('350'); // 직접 입력
+    assert.equal(await ex('exW').inputValue(), String(Math.ceil(size.w * 3.5)));
+    await ex('exScale').fill('50'); await ex('exScale').press('Tab'); // 100% 미만은 100% 로
+    assert.equal(await ex('exScale').inputValue(), '100');
+    await ex('exW').fill(String(size.w * 3)); // 가로 픽셀로 지정 → 배율·세로가 따라옴
+    assert.equal(await ex('exScale').inputValue(), '300');
+    assert.equal(await ex('exH').inputValue(), String(size.h * 3));
+    await ex('exScale').fill('999999');
+    assert.match((await info()).text, /너무 커서/);
+    await ex('exScale').fill('350');
+    await ex('exBg').selectOption('transparent');
+    await ex('exPad').fill('10');
+    let i = await info();
+    assert.equal(i.bg, 'transparent');
+    assert.equal(Number(i.w), Math.ceil((size.w + 20) * 3.5));
+    await page.waitForSelector('#exPreview img');
+    await shot('export-dialog');
+    p = await grab(() => modalBtn('내보내기'), 'ex-transparent.png');
+    assert.ok(await page.isHidden('#modal'));
+    assert.equal(p.name, 'diagram.png');
+    assert.deepEqual(dims(p.buf), { w: Math.ceil((size.w + 20) * 3.5), h: Math.ceil((size.h + 20) * 3.5), type: 6 });
+    assert.equal((await page.evaluate(() => window.__app.exportProbe())).px[3], 0); // 투명
+    // 설정이 저장되어 툴바 PNG 버튼과 새로 고침 뒤에도 유지된다
+    p = await grab(() => page.click('[data-cmd=exportPNG]'), 'ex-quick.png');
+    assert.equal(dims(p.buf).w, Math.ceil((size.w + 20) * 3.5));
+    assert.deepEqual(await page.evaluate(() => { const o = JSON.parse(localStorage.getItem('wdg.export')); return [o.scale, o.bg, o.padding]; }), [350, 'transparent', 10]);
+    // 흰색 / 색 지정
+    await page.click('[data-cmd=exportDialog]');
+    assert.equal(await ex('exScale').inputValue(), '350');
+    assert.equal(await ex('exBg').inputValue(), 'transparent');
+    await ex('exBg').selectOption('white');
+    assert.deepEqual((await page.evaluate(() => window.__app.exportProbe())).px, [255, 255, 255, 255]);
+    assert.ok(await ex('exBgColor').isHidden());
+    await ex('exBg').selectOption('custom');
+    await ex('exBgColor').fill('#102030');
+    assert.deepEqual((await page.evaluate(() => window.__app.exportProbe())).px, [16, 32, 48, 255]);
+    // JPEG: 투명 불가 → 배경색으로 채움
+    await ex('exFormat').selectOption('jpeg');
+    await ex('exBg').selectOption('transparent');
+    assert.match((await info()).text, /JPEG 는 투명을 지원하지/);
+    assert.ok(await ex('exQuality').isVisible());
+    p = await grab(() => modalBtn('내보내기'), 'ex.jpg');
+    assert.equal(p.name, 'diagram.jpg');
+    assert.equal(p.buf.readUInt16BE(0), 0xffd8);
+    // SVG: 기본은 원본 그대로, 옵션을 켜면 배경·여백이 들어간다
+    await page.click('[data-cmd=exportDialog]');
+    await ex('exFormat').selectOption('svg');
+    assert.ok(await ex('exScale').isHidden());
+    assert.ok(await ex('exBg').isHidden());
+    p = await grab(() => modalBtn('내보내기'), 'ex-plain.svg');
+    assert.ok(!p.buf.toString().includes('<rect x="-10"'));
+    assert.ok(p.buf.toString().includes(`width="${size.w}"`));
+    await page.click('[data-cmd=exportDialog]');
+    await ex('exSvgStyled').check();
+    await ex('exBg').selectOption('white');
+    p = await grab(() => page.click('#modalBox .m-btns button.primary'), 'ex-styled.svg');
+    const svgText = p.buf.toString();
+    assert.ok(svgText.includes(`width="${size.w + 20}"`) && svgText.includes(`viewBox="-10 -10 ${size.w + 20} ${size.h + 20}"`));
+    assert.ok(svgText.includes(`<rect x="-10" y="-10" width="${size.w + 20}" height="${size.h + 20}" fill="#ffffff"/>`));
+    p = await grab(() => page.click('[data-cmd=exportSVG]'), 'ex-quick.svg'); // 툴바 SVG 버튼도 같은 설정
+    assert.equal(p.buf.toString(), svgText);
+    // 어두운 스킨: 자동 배경은 어두운 색
+    await page.evaluate(() => { localStorage.removeItem('wdg.export'); });
+    await load({ signal: [{ name: 'clk', wave: 'p...' }], config: { skin: 'dark' } });
+    assert.deepEqual((await page.evaluate(() => window.__app.exportProbe())).px, [31, 31, 31, 255]);
+    // 닫기(Esc)는 아무것도 내보내지 않는다
+    await page.click('[data-cmd=exportDialog]');
+    await key('Escape');
+    assert.ok(await page.isHidden('#modal'));
+});
+
 await step('콘솔 오류 없음', async () => { assert.deepEqual(errors, []); });
 
 await browser.close();
