@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; script-src 'self' 'unsafe-inline'">
+<title>WaveDrom GUI</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header id="toolbar">
+  <div class="tb-group">
+    <button data-cmd="new" title="새로 만들기 (Ctrl+N)">새 파일</button>
+    <button data-cmd="open" title="열기 (Ctrl+O)">열기</button>
+    <button data-cmd="save" title="저장 (Ctrl+S)">저장</button>
+    <button data-cmd="saveAs" title="다른 이름으로 저장 (Ctrl+Shift+S)">다른 이름으로</button>
+  </div>
+  <div class="tb-group">
+    <button data-cmd="undo" id="btnUndo" title="실행 취소 (Ctrl+Z)">↶ 취소</button>
+    <button data-cmd="redo" id="btnRedo" title="다시 실행 (Ctrl+Y)">↷ 다시</button>
+  </div>
+  <div class="tb-group">
+    <button data-cmd="addSignal" title="신호 추가">＋ 신호</button>
+    <button data-cmd="addSpacer" title="빈 줄(spacer) 추가">＋ 빈 줄</button>
+    <button data-cmd="group" title="선택한 신호를 그룹으로 묶기 (Ctrl+G)">그룹</button>
+    <button data-cmd="ungroup" title="그룹 해제 (Ctrl+Shift+G)">그룹 해제</button>
+  </div>
+  <div class="tb-group">
+    <select id="exampleSel" title="예제 불러오기"><option value="">예제…</option></select>
+  </div>
+  <div class="tb-group">
+    <button data-cmd="exportSVG" title="SVG로 내보내기">SVG</button>
+    <button data-cmd="exportPNG" title="PNG로 내보내기">PNG</button>
+  </div>
+  <div class="tb-group">
+    <button data-cmd="zoomOut" title="축소 (Ctrl+-)">−</button>
+    <span id="zoomLabel">150%</span>
+    <button data-cmd="zoomIn" title="확대 (Ctrl++)">＋</button>
+    <button data-cmd="zoomFit" title="화면에 맞춤 (Ctrl+0)">맞춤</button>
+  </div>
+  <div class="tb-spacer"></div>
+  <div class="tb-group">
+    <button data-cmd="help" title="도움말 (F1)">도움말</button>
+  </div>
+</header>
+
+<div id="main">
+  <aside id="palette">
+    <div class="pal-title">도구</div>
+    <div id="tools" class="tool-grid"></div>
+    <div class="pal-title">파형 상태 <span class="hint">(키보드로도 입력)</span></div>
+    <div id="brushes" class="brush-grid"></div>
+    <div id="toolOptions"></div>
+  </aside>
+
+  <section id="center">
+    <div id="canvasWrap" tabindex="0">
+      <div id="sizer">
+        <div id="stage">
+          <div id="render"></div>
+          <svg id="overlay" xmlns="http://www.w3.org/2000/svg"></svg>
+        </div>
+      </div>
+      <input id="inline" type="text" spellcheck="false" autocomplete="off">
+      <div id="renderError" hidden></div>
+    </div>
+    <div id="splitter" title="드래그하여 크기 조절"></div>
+    <div id="codePanel">
+      <div id="codeHeader">
+        <strong>코드</strong>
+        <label>형식 <select id="stFormat"><option value="wavejson">WaveJSON</option><option value="json">표준 JSON</option></select></label>
+        <label>따옴표 <select id="stQuote"><option value="single">'작은'</option><option value="double">"큰"</option></select></label>
+        <label>들여쓰기 <select id="stIndent"><option value="2">2칸</option><option value="4">4칸</option><option value="tab">탭</option></select></label>
+        <label>배치 <select id="stLayout"><option value="compact">신호별 한 줄</option><option value="expanded">모두 펼침</option><option value="minified">한 줄(최소화)</option></select></label>
+        <label><input type="checkbox" id="stAlign"> 열 맞춤</label>
+        <label><input type="checkbox" id="stSort"> 키 순서 정리</label>
+        <span class="tb-spacer"></span>
+        <span id="codeStatus"></span>
+        <button id="btnFormat" title="현재 스타일로 코드 다시 정리">정리</button>
+        <button id="btnCopy" title="코드를 클립보드에 복사">복사</button>
+        <button id="btnToggleCode" title="코드 패널 접기/펴기">▾</button>
+      </div>
+      <div id="codeBox">
+        <pre id="codeHl" aria-hidden="true"></pre>
+        <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+      </div>
+    </div>
+  </section>
+
+  <aside id="props">
+    <div id="propTabs">
+      <button data-tab="signal" class="on">신호</button>
+      <button data-tab="diagram">다이어그램</button>
+      <button data-tab="edges">화살표·노드</button>
+    </div>
+    <div id="propBody"></div>
+  </aside>
+</div>
+
+<footer id="status"><span id="statusLeft"></span><span class="tb-spacer"></span><span id="statusRight"></span></footer>
+
+<div id="menu" hidden></div>
+<div id="toast" hidden></div>
+<div id="modal" hidden><div id="modalBox"></div></div>
+<input type="file" id="fileInput" accept=".json,.json5,.drom,.wavedrom,.js,.txt" hidden>
+
+<script src="app.js"></script>
+</body>
+</html>
