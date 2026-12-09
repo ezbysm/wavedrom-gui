@@ -5,6 +5,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+// 버전은 package.json 한 곳에서 정한다 (창 제목, 상태 표시줄, 배포 파일 이름에 쓰인다)
+const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
 const dist = join(root, 'dist');
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
@@ -16,12 +18,13 @@ await build({
     target: 'chrome110',
     minify: process.argv.includes('--no-minify') ? false : true,
     charset: 'utf8',
+    define: { __APP_VERSION__: JSON.stringify(version) },
     legalComments: 'none',
     outfile: join(dist, 'app.js'),
     logLevel: 'warning'
 });
 copyFileSync(join(root, 'src/styles.css'), join(dist, 'styles.css'));
-const html = readFileSync(join(root, 'src/index.html'), 'utf8');
+const html = readFileSync(join(root, 'src/index.html'), 'utf8').replace('<title>WaveDrom GUI</title>', '<title>WaveDrom GUI v' + version + '</title>');
 writeFileSync(join(dist, 'index.html'), html);
 
 // 단일 HTML (브라우저에서 바로 열 수 있음)

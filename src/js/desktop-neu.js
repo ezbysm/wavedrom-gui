@@ -93,7 +93,7 @@ export async function runSelfTest(desktop, app) {
         await new Promise((r) => setTimeout(r, 800));
         step('render', !!document.querySelector('#render svg') && document.getElementById('renderError').hidden);
         step('initialFile', app.S.filePath && app.S.fileName === baseName(app.S.filePath), app.S.fileName);
-        step('title', (await N.window.getTitle()).includes(app.S.fileName), await N.window.getTitle());
+        step('title', (await N.window.getTitle()).includes(app.S.fileName) && (await N.window.getTitle()).endsWith(app.appName) && /v\d+\.\d+\.\d+$/.test(app.appName), await N.window.getTitle());
         const before = app.getDoc();
         app.S.doc.signal.push({ name: '한글 신호', wave: '01.x' });
         app.setDoc(app.S.doc, { keepHistory: true });

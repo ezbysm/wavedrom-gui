@@ -51,7 +51,7 @@ function buildMenu() {
 
 function createWindow() {
     win = new BrowserWindow({
-        width: 1400, height: 900, minWidth: 900, minHeight: 600, title: 'WaveDrom GUI', backgroundColor: '#f3f4f7',
+        width: 1400, height: 900, minWidth: 900, minHeight: 600, title: 'WaveDrom GUI v' + app.getVersion(), backgroundColor: '#f3f4f7',
         webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
     });
     win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));

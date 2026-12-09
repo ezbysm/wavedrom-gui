@@ -15,6 +15,8 @@ import { openPwEditor, pwEditor } from './pwedit.js';
 import { pwText } from './pw.js';
 import { normalizeExport, backgroundOf, outputSize, styleSVG, skinBackground, rasterize } from './export.js';
 
+/* global __APP_VERSION__ */
+const APP_NAME = 'WaveDrom GUI v' + (typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev');
 const SKINS = Object.assign({}, skDefault, skNarrow, skNarrower, skNarrowerer, skLowkey, skDark);
 const YO = 30;
 const Y0 = 5;
@@ -1234,7 +1236,7 @@ const cmd = {
     async exportSVG() { await exportImage('svg'); },
     async exportPNG() { await exportImage('png'); },
     exportDialog() { return exportDialog(); },
-    help() { modal(helpHTML, [{ label: '닫기', value: true, primary: true }]); }
+    help() { modal(helpHTML.replace('<h2>WaveDrom GUI 도움말</h2>', '<h2>' + APP_NAME + ' 도움말</h2>'), [{ label: '닫기', value: true, primary: true }]); }
 };
 
 function writeClipboard(text) {
@@ -1855,7 +1857,7 @@ function onStyleChange() {
 function updateChrome() {
     $('btnUndo').disabled = !S.undo.length;
     $('btnRedo').disabled = !S.redo.length;
-    const title = (isDirty() ? '● ' : '') + S.fileName + ' — WaveDrom GUI';
+    const title = (isDirty() ? '● ' : '') + S.fileName + ' — ' + APP_NAME;
     document.title = title;
     if (desktop) { desktop.setState({ title, dirty: isDirty() }); }
     updateStatus();
@@ -1876,7 +1878,7 @@ function updateStatus() {
     $('statusLeft').textContent = left;
     const r = selRanges();
     $('statusRight').textContent = (r.length ? '셀 선택: ' + r.length + '개 신호 × ' + (r[0].c1 - r[0].c0 + 1) + '칸   ' : S.sel.lanes.size ? '신호 ' + S.sel.lanes.size + '개 선택   ' : '') +
-        '신호 ' + G.lanes.length + '개 · WaveDrom ' + wavedrom.version;
+        '신호 ' + G.lanes.length + '개 · ' + APP_NAME + ' · WaveDrom ' + wavedrom.version;
 }
 
 // ───────────────────────── 키보드 ─────────────────────────
@@ -2123,7 +2125,7 @@ function init() {
 
 // 테스트/자동화용 훅
 window.__app = {
-    S, M, cmd, setDoc, refresh, stringify, openPw, pwEditor,
+    S, M, cmd, setDoc, refresh, stringify, openPw, pwEditor, appName: APP_NAME,
     // 테스트용: 현재 내보내기 설정으로 만든 이미지의 크기와 왼쪽 위 픽셀
     async exportProbe(format) {
         const r = await buildRaster(exportOpts(), format || 'png');

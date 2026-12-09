@@ -893,6 +893,14 @@ await step('내보내기 설정: 크기(배율·픽셀), 배경(자동/투명/�
     assert.ok(await page.isHidden('#modal'));
 });
 
+await step('버전 표기: 창 제목과 상태 표시줄에 package.json 의 버전', async () => {
+    const v = JSON.parse(readFileSync(join(here, '../../package.json'), 'utf8')).version;
+    assert.match(v, /^\d+\.\d+\.\d+$/);
+    assert.ok((await page.title()).endsWith(' — WaveDrom GUI v' + v), await page.title());
+    assert.ok((await page.textContent('#status')).includes('WaveDrom GUI v' + v));
+    assert.ok(readFileSync(join(here, '../../dist', target), 'utf8').includes('<title>WaveDrom GUI v' + v + '</title>'));
+});
+
 await step('콘솔 오류 없음', async () => { assert.deepEqual(errors, []); });
 
 await browser.close();

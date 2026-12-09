@@ -1,9 +1,10 @@
-// Windows 단일 실행 파일 빌드 (Neutralinojs + 리소스 내장) → release/WaveDromGUI.exe
+// Windows 단일 실행 파일 빌드 (Neutralinojs + 리소스 내장) → release/WaveDromGUI-v<버전>.exe
 import { execFileSync } from 'node:child_process';
 import { existsSync, copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeSums } from './sums.mjs';
+import { NAMES, removeOld } from './release-names.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const neuDir = join(root, 'neutralino');
@@ -18,7 +19,8 @@ run(neu, ['build', '--release', '--embed-resources', '--clean'], neuDir);
 
 const rel = join(root, 'release');
 mkdirSync(rel, { recursive: true });
-copyFileSync(join(neuDir, 'dist', 'WaveDromGUI', 'WaveDromGUI-win_x64.exe'), join(rel, 'WaveDromGUI.exe'));
-copyFileSync(join(root, 'dist', 'wavedrom-gui.html'), join(rel, 'wavedrom-gui.html'));
+removeOld(rel, 'win'); removeOld(rel, 'html');
+copyFileSync(join(neuDir, 'dist', 'WaveDromGUI', 'WaveDromGUI-win_x64.exe'), join(rel, NAMES.win));
+copyFileSync(join(root, 'dist', 'wavedrom-gui.html'), join(rel, NAMES.html));
 writeSums(rel);
-console.log('release/WaveDromGUI.exe', (readFileSync(join(rel, 'WaveDromGUI.exe')).length / 1048576).toFixed(1) + ' MB');
+console.log('release/' + NAMES.win, (readFileSync(join(rel, NAMES.win)).length / 1048576).toFixed(1) + ' MB');

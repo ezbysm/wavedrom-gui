@@ -26,7 +26,7 @@ let n = 0;
 const ok = (m) => { n++; console.log('  ✔ ' + m); };
 
 assert.equal((await doc()).signal[1].data[0], 'v');
-assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getTitle()), 'in.json5 — WaveDrom GUI');
+assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getTitle()), 'in.json5 — WaveDrom GUI v1.0.0');
 ok('명령줄 인자로 받은 파일 열기 (BOM 처리 포함) + 창 제목');
 
 await page.click('#brushes [data-brush="1"]');

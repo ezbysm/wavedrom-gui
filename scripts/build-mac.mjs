@@ -1,4 +1,4 @@
-// macOS 앱 번들 빌드 (Neutralinojs) → release/WaveDromGUI-mac.zip (안에 WaveDromGUI.app)
+// macOS 앱 번들 빌드 (Neutralinojs) → release/WaveDromGUI-v<버전>-mac.zip (안에 WaveDromGUI.app)
 // Intel/Apple Silicon 공용(universal) 바이너리를 수정 없이 그대로 넣는다. 리소스를 바이너리에
 // 내장하면 코드 서명이 사라져 Apple Silicon 에서 실행이 거부되므로, resources.neu 는 번들 안에 따로 둔다.
 // 실행 권한을 보존하려고 시스템 `zip` 을 쓰므로 Linux/macOS 에서 실행한다.
@@ -7,6 +7,7 @@ import { existsSync, copyFileSync, mkdirSync, readFileSync, writeFileSync, rmSyn
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeSums } from './sums.mjs';
+import { NAMES, removeOld } from './release-names.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const neuDir = join(root, 'neutralino');
@@ -57,8 +58,9 @@ writeFileSync(join(app, 'Contents', 'Info.plist'), `<?xml version="1.0" encoding
 
 const rel = join(root, 'release');
 mkdirSync(rel, { recursive: true });
-const zip = join(rel, 'WaveDromGUI-mac.zip');
+removeOld(rel, 'mac');
+const zip = join(rel, NAMES.mac);
 rmSync(zip, { force: true });
 run('zip', ['-r', '-y', '-X', '-q', zip, 'WaveDromGUI.app'], out);
 writeSums(rel);
-console.log('release/WaveDromGUI-mac.zip', (readFileSync(zip).length / 1048576).toFixed(1) + ' MB');
+console.log('release/' + NAMES.mac, (readFileSync(zip).length / 1048576).toFixed(1) + ' MB');
