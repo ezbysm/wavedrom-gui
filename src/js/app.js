@@ -1236,6 +1236,7 @@ const cmd = {
     async exportSVG() { await exportImage('svg'); },
     async exportPNG() { await exportImage('png'); },
     exportDialog() { return exportDialog(); },
+    easterEgg() { modal('<div class="egg"><div class="egg-cup">☕️</div><p>이 창을 캡쳐하여 제작자에게 보여주세요☕️</p><p class="p-help">' + APP_NAME + '</p></div>', [{ label: '확인', value: true, primary: true }]); },
     help() { modal(helpHTML.replace('<h2>WaveDrom GUI 도움말</h2>', '<h2>' + APP_NAME + ' 도움말</h2>'), [{ label: '닫기', value: true, primary: true }]); }
 };
 

@@ -233,3 +233,9 @@ button.on kbd { background: rgba(255,255,255,.2); color: #fff; border-color: rgb
 }
 .ex-preview img { max-width: 100%; max-height: 100%; box-shadow: 0 0 0 1px rgba(37,99,235,.35); }
 .ex-info { margin-top: 6px; font-size: 12px; color: var(--muted); }
+
+/* 이스터 에그: 도움말 옆의 보이지 않는 버튼 */
+#egg, #egg:hover, #egg:active, #egg:focus { width: 22px; height: 26px; padding: 0; border: 0; background: transparent; opacity: 0; cursor: default; outline: none; }
+.egg { text-align: center; padding: 6px 28px 0; }
+.egg-cup { font-size: 44px; line-height: 1.2; }
+.egg p { font-size: 15px; margin: 8px 0 4px; }

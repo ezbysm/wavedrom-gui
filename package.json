@@ -1,6 +1,6 @@
 {
   "name": "wavedrom-gui",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "WaveDrom 타이밍 다이어그램을 마우스와 키보드로 작성하는 GUI 편집기",
   "author": "wavedrom-gui",
   "license": "MIT",

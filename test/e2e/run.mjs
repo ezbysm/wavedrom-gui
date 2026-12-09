@@ -901,6 +901,19 @@ await step('버전 표기: 창 제목과 상태 표시줄에 package.json 의 �
     assert.ok(readFileSync(join(here, '../../dist', target), 'utf8').includes('<title>WaveDrom GUI v' + v + '</title>'));
 });
 
+await step('이스터 에그: 도움말 옆의 보이지 않는 버튼', async () => {
+    const box = await page.locator('#egg').boundingBox();
+    const helpBox = await page.locator('[data-cmd=help]').boundingBox();
+    assert.ok(box.width > 10 && box.x >= helpBox.x + helpBox.width); // 도움말 바로 오른쪽
+    assert.equal(await page.locator('#egg').evaluate((e) => getComputedStyle(e).opacity), '0');
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForSelector('#modal:not([hidden])');
+    assert.ok((await page.textContent('#modalBox')).includes('이 창을 캡쳐하여 제작자에게 보여주세요☕️'));
+    await shot('easter-egg');
+    await page.click('#modalBox .m-btns button:has-text("확인")');
+    assert.ok(await page.isHidden('#modal'));
+});
+
 await step('콘솔 오류 없음', async () => { assert.deepEqual(errors, []); });
 
 await browser.close();
