@@ -31,4 +31,15 @@ const single = html
     .replace('<link rel="stylesheet" href="styles.css">', () => '<style>\n' + css + '\n</style>')
     .replace('<script src="app.js"></script>', () => '<script>\n' + js + '\n</script>');
 writeFileSync(join(dist, 'wavedrom-gui.html'), single);
-console.log('build ok → dist/');
+
+// Neutralino(Windows 단일 실행 파일) 리소스
+const neu = join(root, 'neutralino', 'resources');
+mkdirSync(neu, { recursive: true });
+writeFileSync(join(neu, 'index.html'), html
+    // Neutralino 는 로컬 웹소켓으로 네이티브 API 와 통신하므로 CSP 메타 태그를 뺀다 (원격 콘텐츠를 불러오지 않음)
+    .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n/, '')
+    .replace('<script src="app.js"></script>', '<script src="neutralino.js"></script>\n<script src="app.js"></script>'));
+copyFileSync(join(dist, 'app.js'), join(neu, 'app.js'));
+copyFileSync(join(dist, 'styles.css'), join(neu, 'styles.css'));
+copyFileSync(join(root, 'neutralino', 'icon.png'), join(neu, 'icon.png'));
+console.log('build ok → dist/, neutralino/resources/');

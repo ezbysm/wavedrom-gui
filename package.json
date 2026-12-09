@@ -1,6 +1,6 @@
 {
   "name": "wavedrom-gui",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "WaveDrom 타이밍 다이어그램을 마우스와 키보드로 작성하는 GUI 편집기",
   "author": "wavedrom-gui",
   "license": "MIT",
@@ -12,7 +12,8 @@
     "test": "npm run build && node --test test/unit/*.test.mjs && node test/e2e/run.mjs",
     "test:unit": "node --test test/unit/*.test.mjs",
     "test:e2e": "npm run build && node test/e2e/run.mjs",
-    "dist:win": "npm run build && electron-builder --win --x64"
+    "dist:win": "node scripts/build-win.mjs",
+    "dist:win-electron": "npm run build && electron-builder --win --x64"
   },
   "build": {
     "appId": "io.github.wavedrom-gui",
@@ -29,7 +30,8 @@
       "target": [
         "portable"
       ],
-      "signAndEditExecutable": false
+      "signAndEditExecutable": false,
+      "icon": "neutralino/icon.png"
     },
     "portable": {
       "artifactName": "WaveDromGUI-${version}-win-x64-portable.exe"
@@ -51,6 +53,7 @@
     ]
   },
   "devDependencies": {
+    "@neutralinojs/neu": "^11.8.0",
     "electron": "^33.4.11",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",

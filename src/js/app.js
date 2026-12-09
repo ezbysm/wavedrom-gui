@@ -10,16 +10,25 @@ import * as M from './model.js';
 import { stringify, highlight, DEFAULT_STYLE } from './stringify.js';
 import { EXAMPLES } from './examples.js';
 import { helpHTML } from './help.js';
+import { createNeuDesktop, runSelfTest } from './desktop-neu.js';
 
 const SKINS = Object.assign({}, skDefault, skNarrow, skNarrower, skNarrowerer, skLowkey, skDark);
 const YO = 30;
 const Y0 = 5;
 const GHOST_CYCLES = 4;
-const desktop = window.desktop || null;
+let desktop = window.desktop || null;
 const $ = (id) => document.getElementById(id);
+// 설정 저장소: 기본은 localStorage, Neutralino 에서는 사용자 데이터 폴더의 settings.json
 const LS = {
-    get(k, d) { try { const v = localStorage.getItem('wdg.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem('wdg.' + k, JSON.stringify(v)); } catch (e) { /* ignore */ } }
+    mem: null, flush: null,
+    get(k, d) {
+        if (LS.mem) { return k in LS.mem ? LS.mem[k] : d; }
+        try { const v = localStorage.getItem('wdg.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; }
+    },
+    set(k, v) {
+        if (LS.mem) { LS.mem[k] = v; LS.flush(); return; }
+        try { localStorage.setItem('wdg.' + k, JSON.stringify(v)); } catch (e) { /* ignore */ }
+    }
 };
 
 const S = {
@@ -1955,6 +1964,17 @@ function init() {
     } else {
         window.addEventListener('beforeunload', (e) => { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
     }
+    if (desktop && desktop.kind === 'neutralino') {
+        // 웹뷰 기본 동작(새로 고침, 브라우저 메뉴)을 막아 일반 프로그램처럼 동작하게 한다
+        window.addEventListener('keydown', (e) => {
+            const k = e.key.toLowerCase();
+            if (e.key === 'F5' || e.key === 'F7' || ((e.ctrlKey || e.metaKey) && (k === 'r' || k === 'p' || k === 'f' || k === 'j' || k === 'u'))) { e.preventDefault(); }
+        }, true);
+        window.addEventListener('contextmenu', (e) => {
+            const t = (e.target.tagName || '').toLowerCase();
+            if (t !== 'input' && t !== 'textarea') { e.preventDefault(); }
+        });
+    }
 
     const saved = LS.get('autosave', null);
     let doc = M.clone(EXAMPLES[0].doc);
@@ -1985,4 +2005,20 @@ window.__app = {
     svg: () => renderSVGString(S.doc)
 };
 
-init();
+async function boot() {
+    if (!desktop && window.NL_OS && window.Neutralino) {
+        try {
+            desktop = await createNeuDesktop();
+            LS.mem = desktop.store;
+            LS.flush = desktop.flush;
+            S.zoom = LS.get('zoom', 1.5);
+            S.style = Object.assign({}, DEFAULT_STYLE, LS.get('style', {}));
+        } catch (e) {
+            desktop = null;
+            console.error(e);
+        }
+    }
+    init();
+    if (desktop && desktop.selfTest) { runSelfTest(desktop, window.__app); }
+}
+boot();

@@ -7,7 +7,7 @@
 
 | 방법 | 설명 |
 |---|---|
-| **Windows 실행 파일** | `release/WaveDromGUI-1.0.0-win-x64-portable.exe` 를 더블클릭 (설치 불필요) |
+| **Windows 실행 파일** | `release/WaveDromGUI.exe` 를 더블클릭. 설치 과정·압축 해제 없이 바로 뜨는 단일 실행 파일(약 3MB, 아이콘 포함). Windows 10/11 의 WebView2 런타임 사용(Win11 기본 내장). 설정은 `%APPDATA%` 아래 `WaveDromGUI/settings.json` 에만 저장 |
 | **브라우저** | `release/wavedrom-gui.html` 한 파일을 브라우저로 열기 (오프라인 동작) |
 | 개발 실행 | `npm install && npm start` |
 
@@ -31,10 +31,12 @@
 ```bash
 npm install
 npm run build        # dist/ 에 렌더러 번들 + 단일 HTML 생성
-npm start            # Electron 으로 실행
+npm start            # Electron 으로 실행 (개발용 셸)
 npm test             # 단위 테스트 + 브라우저 E2E 테스트
 xvfb-run -a node test/e2e/electron.mjs   # Electron 셸 테스트 (Linux)
-npm run dist:win     # Windows 포터블 exe 빌드 → release-build/ (결과물을 release/ 로 복사)
+npm run dist:win     # Windows 단일 exe 빌드 (Neutralinojs, 리소스 내장) → release/WaveDromGUI.exe
+xvfb-run -a node test/e2e/neutralino.mjs # 같은 내장 빌드의 Linux 바이너리로 열기/저장/설정 자체 테스트
+npm run dist:win-electron   # (선택) 예전 Electron 포터블 exe → release-build/
 WDG_APP=$PWD/release-build/win-unpacked/resources/app.asar xvfb-run -a node test/e2e/electron.mjs   # 패키징된 앱 검증
 ```
 
@@ -44,7 +46,8 @@ WDG_APP=$PWD/release-build/win-unpacked/resources/app.asar xvfb-run -a node test
 src/js/model.js      WaveJSON 모델과 편집 연산 (DOM 비의존, 단위 테스트 대상)
 src/js/stringify.js  코드 스타일별 코드 생성기 + 구문 강조
 src/js/app.js        UI (캔버스 오버레이, 속성 패널, 코드 패널, 파일 입출력)
-electron/            데스크톱 셸 (메뉴, 파일 대화상자)
+electron/            개발용 데스크톱 셸 (메뉴, 파일 대화상자)
+neutralino/          배포용 단일 exe 설정과 아이콘 (icon.svg / icon.png)
 test/unit, test/e2e  테스트
 release/             배포용 빌드 결과물
 ```
@@ -56,4 +59,6 @@ release/             배포용 빌드 결과물
 - E2E: 실제 마우스·키보드 이벤트로 모든 도구와 패널, 저장/열기/내보내기를 검증 (Chromium).
 - Electron: 파일 인자 열기, 저장, 내보내기, 닫기 확인.
 
-Windows 실행 파일은 Linux 에서 교차 빌드한 것으로, 같은 코드를 Linux Electron 에서 테스트했습니다.
+- Neutralino: 리소스 내장 바이너리에서 렌더링, 파일 인자 열기, 저장, 바이너리 쓰기, 설정 저장, 실행 파일 옆에 부가 파일을 만들지 않음.
+
+Windows 실행 파일은 Linux 에서 교차 빌드한 것으로, 같은 내장 빌드의 Linux 바이너리로 테스트했습니다 (Windows 에서 직접 실행해 검증하지는 않았습니다). 코드 서명이 없어 처음 실행 시 SmartScreen 경고가 나올 수 있습니다.

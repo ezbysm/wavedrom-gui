@@ -2,3 +2,8 @@ node_modules/
 dist/
 release-build/
 test/e2e/out/
+neutralino/bin/
+neutralino/dist/
+neutralino/resources/
+neutralino/.tmp/
+neutralino/*.log

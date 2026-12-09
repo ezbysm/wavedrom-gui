@@ -1,2 +1,2 @@
-0e130df1849f984875631fa048dcc4a9df8084a7b2fef73bb9d2c1569c6cec66  WaveDromGUI-1.0.0-win-x64-portable.exe
-adc1d584916e711ca2ad2bc2e75a1acd011b328d97c830ad8f0dd3276d837b4d  wavedrom-gui.html
+d5a84e67acff9121d45f2e42d3847fccbe2de994dd5c08212427a719c347c9a4  WaveDromGUI.exe
+ebdfde6cdc14dcaf140066fe5c47738ba561d2ffb3dac6706a2dffc7099baf87  wavedrom-gui.html

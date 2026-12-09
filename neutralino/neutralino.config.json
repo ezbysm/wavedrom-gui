@@ -1,0 +1,40 @@
+{
+  "applicationId": "io.github.wavedromgui",
+  "applicationName": "WaveDrom GUI",
+  "description": "WaveDrom timing diagram editor",
+  "author": "wavedrom-gui",
+  "copyright": "MIT License",
+  "version": "1.1.0",
+  "defaultMode": "window",
+  "port": 0,
+  "documentRoot": "/resources/",
+  "url": "/",
+  "enableServer": true,
+  "enableNativeAPI": true,
+  "tokenSecurity": "one-time",
+  "dataLocation": "system",
+  "logging": { "enabled": false, "writeToLogFile": false },
+  "nativeAllowList": ["app.*", "os.*", "filesystem.*", "window.*", "events.*"],
+  "modes": {
+    "window": {
+      "title": "WaveDrom GUI",
+      "width": 1400,
+      "height": 900,
+      "minWidth": 900,
+      "minHeight": 600,
+      "center": true,
+      "icon": "/resources/icon.png",
+      "enableInspector": false,
+      "resizable": true,
+      "exitProcessOnClose": false,
+      "useSavedState": true
+    }
+  },
+  "cli": {
+    "binaryName": "WaveDromGUI",
+    "resourcesPath": "/resources/",
+    "clientLibrary": "/resources/neutralino.js",
+    "binaryVersion": "6.11.0",
+    "clientVersion": "6.11.0"
+  }
+}
