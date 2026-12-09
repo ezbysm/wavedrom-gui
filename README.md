@@ -34,7 +34,8 @@ npm run build        # dist/ 에 렌더러 번들 + 단일 HTML 생성
 npm start            # Electron 으로 실행
 npm test             # 단위 테스트 + 브라우저 E2E 테스트
 xvfb-run -a node test/e2e/electron.mjs   # Electron 셸 테스트 (Linux)
-npm run dist:win     # Windows 포터블 exe 빌드 → release-build/
+npm run dist:win     # Windows 포터블 exe 빌드 → release-build/ (결과물을 release/ 로 복사)
+WDG_APP=$PWD/release-build/win-unpacked/resources/app.asar xvfb-run -a node test/e2e/electron.mjs   # 패키징된 앱 검증
 ```
 
 구조:

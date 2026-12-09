@@ -10,14 +10,14 @@ const require = createRequire(import.meta.url);
 const { _electron } = require('playwright');
 const JSON5 = require('json5');
 const here = dirname(fileURLToPath(import.meta.url));
-const root = join(here, '../..');
+const root = process.env.WDG_APP || join(here, '../..'); // WDG_APP: 패키징된 app.asar 경로로 테스트
 const out = join(here, 'out', 'electron');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 const input = join(out, 'in.json5');
 writeFileSync(input, '﻿{ signal: [ { name: \'clk\', wave: \'p...\' }, { name: \'d\', wave: \'x=.x\', data: [\'v\'] } ] }\n');
 
-const app = await _electron.launch({ executablePath: require('electron'), args: [root, '--no-sandbox', input], cwd: root });
+const app = await _electron.launch({ executablePath: require('electron'), args: [root, '--no-sandbox', input], cwd: here });
 const page = await app.firstWindow();
 await page.waitForFunction(() => window.__app && window.__app.S.fileName === 'in.json5');
 const doc = () => page.evaluate(() => window.__app.getDoc());
