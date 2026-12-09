@@ -11,6 +11,8 @@ import { stringify, highlight, DEFAULT_STYLE } from './stringify.js';
 import { EXAMPLES } from './examples.js';
 import { helpHTML } from './help.js';
 import { createNeuDesktop, runSelfTest } from './desktop-neu.js';
+import { openPwEditor, pwEditor } from './pwedit.js';
+import { pwText } from './pw.js';
 
 const SKINS = Object.assign({}, skDefault, skNarrow, skNarrower, skNarrowerer, skLowkey, skDark);
 const YO = 30;
@@ -562,7 +564,7 @@ function onDown(e) {
     const now = performance.now();
     const isDbl = now - lastDown.t < 450 && Math.hypot(e.clientX - lastDown.x, e.clientY - lastDown.y) < 6;
     lastDown = isDbl ? { t: 0, x: 0, y: 0 } : { t: now, x: e.clientX, y: e.clientY };
-    const dblZone = ht.zone === 'name' || tg.group !== undefined || tg.edge !== undefined || (ht.zone === 'wave' && S.tool === 'select');
+    const dblZone = ht.zone === 'name' || tg.group !== undefined || tg.edge !== undefined || (ht.zone === 'wave' && (S.tool === 'select' || isPwLane(ht.lane)));
     if (isDbl && dblZone && tg.act !== 'add') {
         S.drag = null;
         e.preventDefault(); // 포커스가 캔버스로 되돌아가지 않도록 (인라인 편집기가 바로 포커스를 가짐)
@@ -764,6 +766,7 @@ function onDbl(p, ht, tg) {
         return;
     }
     if (ht.zone === 'name') { renameInline(ht.lane); return; }
+    if (ht.zone === 'wave' && isPwLane(ht.lane)) { openPw(ht.lane); return; }
     if (ht.zone === 'wave' && S.tool === 'select' && ht.cell !== null) {
         const lane = S.G.lanes[ht.lane];
         if (!lane.editable) { return; }
@@ -774,6 +777,36 @@ function onDbl(p, ht, tg) {
             change((doc) => { M.paintCells(M.flatten(doc).lanes[ht.lane].sig, ht.cell, ht.cell, lv === '0' ? '1' : '0'); });
         }
     }
+}
+
+const isPwLane = (j) => !!S.G.lanes[j] && Array.isArray(S.G.lanes[j].sig.wave) && S.G.lanes[j].sig.wave[0] === 'pw';
+
+// pw(구간별) 파형 그리기 창을 연다. 적용하면 실행 취소 한 단계로 문서에 반영된다.
+function openPw(j) {
+    const lane = S.G.lanes[j];
+    if (!lane) { return; }
+    const sig = lane.sig;
+    const isPw = Array.isArray(sig.wave) && sig.wave[0] === 'pw';
+    const attr = isPw && M.isLane(sig.wave[1]) ? sig.wave[1] : {};
+    const hs = Math.max(1, Math.round(Number(S.doc.config && S.doc.config.hscale) || 1));
+    commitInline(false);
+    openPwEditor({
+        h, showMenu, hideMenu,
+        name: typeof sig.name === 'string' ? sig.name : '',
+        d: isPw ? attr.d : '',
+        minCycles: Math.ceil(M.maxCycles(S.doc, hs)),
+        unitsPerCycle: hs,
+        renderPreview(d) {
+            const doc = M.clone(S.doc);
+            M.flatten(doc).lanes[j].sig.wave = ['pw', Object.assign({}, attr, { d })];
+            return renderSVGString(doc);
+        },
+        onApply(d) {
+            change((doc) => { const s = M.flatten(doc).lanes[j].sig; s.wave = ['pw', Object.assign({}, attr, { d })]; if (!isPw) { delete s.data; } });
+            toast('pw 파형을 적용했습니다');
+        },
+        onClose() { $('canvasWrap').focus(); }
+    });
 }
 
 // ───────────────────────── 인라인 편집 ─────────────────────────
@@ -910,6 +943,9 @@ function onContext(e) {
             '-',
             { label: '삭제', key: 'Del', act: cmd.del }
         );
+    } else if (ht.zone === 'wave' && isPwLane(ht.lane)) {
+        clearSel(); selectLane(ht.lane, null); redrawSel();
+        items.push({ label: '✎ pw 그리기…', key: '더블클릭', act: () => openPw(ht.lane) });
     } else if (ht.zone === 'wave' && ht.cell !== null && S.G.lanes[ht.lane].editable) {
         const inSel = selRanges().some((r) => r.lane.idx === ht.lane && ht.cell >= r.c0 && ht.cell <= r.c1);
         if (!inSel) {
@@ -1517,8 +1553,9 @@ function propsSignal(body) {
         }, 'data'), { area: true, f: 'data', placeholder: '한 줄에 라벨 하나' }), '데이터 구간(<code>= 2-9</code>) 순서대로 한 줄에 하나씩'));
     } else {
         const pw = Array.isArray(sig.wave) && M.isLane(sig.wave[1]) ? sig.wave[1].d : '';
-        body.append(...row('pw 경로', txt(toRichInput(pw), (v) => ed((s) => { s.wave = ['pw', { d: v }]; }, 'pw'), { mono: true, f: 'pw' }),
-            '구간별(piece-wise) 파형: SVG path 문법 (x=사이클, y=0~1). 셀 편집은 지원하지 않습니다.'));
+        body.append(...row('pw 경로', txt(pwText(pw), (v) => ed((s) => { s.wave = ['pw', Object.assign({}, M.isLane(s.wave[1]) ? s.wave[1] : {}, { d: v })]; }, 'pw'), { mono: true, f: 'pw' }),
+            '구간별(piece-wise) 파형: SVG path 문법 (x=사이클, y=0~1). <b>pw 그리기</b> 창에서 마우스로 그릴 수 있습니다 (파형을 더블클릭해도 열립니다).'));
+        body.append(h('div', { class: 'p-btns' }, h('button', { 'data-act': 'pwDraw', class: 'primary', title: '마우스로 점을 찍어 pw 파형을 그립니다', onclick: () => openPw(j) }, '✎ pw 그리기…')));
     }
     body.append(h('div', { class: 'p-btns' }, lane.editable
         ? h('button', { 'data-act': 'toPw', title: 'SVG 경로로 자유 곡선 파형을 그립니다', onclick: () => change((doc) => { const s = M.flatten(doc).lanes[j].sig; s.wave = ['pw', { d: 'm 0 0 h 1 l 1 1 h 2 l 1 -1 h 1' }]; delete s.data; }) }, '구간별(pw) 파형으로 전환')
@@ -1988,7 +2025,7 @@ function init() {
 
 // 테스트/자동화용 훅
 window.__app = {
-    S, M, cmd, setDoc, refresh, stringify,
+    S, M, cmd, setDoc, refresh, stringify, openPw, pwEditor,
     getDoc: () => M.clone(S.doc),
     load: (doc) => { S.filePath = null; setDoc(M.clone(doc)); },
     pt(x, y) { const r = $('stage').getBoundingClientRect(); return { x: r.left + x * S.zoom, y: r.top + y * S.zoom }; },

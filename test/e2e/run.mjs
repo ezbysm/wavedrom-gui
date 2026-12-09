@@ -618,6 +618,176 @@ await step('최종: 모든 예제에서 코드 ↔ 문서 ↔ 렌더 일치', as
     }
 });
 
+// ───────── pw 파형 그리기 창 ─────────
+const PWDOC = { signal: [{ name: 'clk', wave: 'p.......' }, { name: 'vout', wave: ['pw', { d: 'm 0 0 h 1 l 1 1' }] }] };
+const pwPoint = () => page.evaluate(() => { const a = window.__app; return a.pt(a.S.G.xg + 30, a.S.G.lanes[1].y + 15); });
+const px = (x, y) => page.evaluate(([a, b]) => window.__app.pwEditor().px(a, b), [x, y]);
+const pwText = () => page.evaluate(() => window.__app.pwEditor().text());
+const pwPaths = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__app.pwEditor().st.paths)));
+const pwClick = async (x, y, opts) => clickAt(await px(x, y), opts);
+const pwOpen = async () => { await settle(); await clickAt(await pt('namePoint', 1)); await page.click('#propBody [data-act=pwDraw]'); await page.waitForSelector('#pwModal'); };
+const pwAct = (a) => page.click(`#pwModal [data-act=${a}]`);
+
+await step('pw 그리기: 더블클릭으로 열고 펜으로 직선·계단·곡선을 찍어 적용', async () => {
+    await load(PWDOC);
+    await tool('draw'); // 어떤 도구에서도 pw 줄 더블클릭으로 열린다
+    const p = await pwPoint();
+    await page.mouse.dblclick(p.x, p.y);
+    await page.waitForSelector('#pwModal');
+    assert.equal(await pwText(), 'm 0 0 h 1 l 1 1'); // 고치기 전에는 원래 텍스트 그대로
+    assert.equal((await pwPaths())[0].length, 3);
+    await pwAct('clear');
+    assert.equal(await pwText(), '');
+    await key('p');
+    await pwClick(0, 0); await settle();
+    await pwClick(1, 0); await settle();
+    await key('2');
+    await pwClick(2, 1); await settle();
+    await key('3');
+    await pwClick(4, 0); await settle();
+    await key('1');
+    await pwClick(5.02, 0.48); await settle(); // 스냅: 1/4 사이클, 0·½·1
+    await page.mouse.move((await px(6, 1)).x, (await px(6, 1)).y);
+    assert.equal(await page.locator('#pwModal .pw-ghost path').count(), 1); // 다음 구간 미리보기
+    await shot('pw-pen');
+    await key('Enter');
+    assert.equal(await pwText(), 'M 0 0 H 1 H 2 V 1 Q 3 1 4 0 L 5 0.5');
+    assert.equal(await page.locator('#pwModal .pw-text').inputValue(), 'M 0 0 H 1 H 2 V 1 Q 3 1 4 0 L 5 0.5');
+    assert.equal(await page.locator('#pwModal .pw-preview svg').count(), 1);
+    // 새 선: Enter 로 끊은 뒤 다시 찍으면 별도의 선
+    await pwClick(6, 1); await settle(); await pwClick(7, 1); await settle();
+    await page.mouse.dblclick((await px(7.5, 0)).x, (await px(7.5, 0)).y); // 더블클릭 = 점을 찍고 선 끝내기
+    assert.equal(await pwText(), 'M 0 0 H 1 H 2 V 1 Q 3 1 4 0 L 5 0.5 M 6 1 H 7 L 7.5 0');
+    assert.equal((await doc()).signal[1].wave[1].d, 'm 0 0 h 1 l 1 1'); // 적용 전에는 문서가 그대로
+    await pwAct('apply');
+    assert.equal(await page.locator('#pwModal').count(), 0);
+    assert.deepEqual((await doc()).signal[1].wave, ['pw', { d: 'M 0 0 H 1 H 2 V 1 Q 3 1 4 0 L 5 0.5 M 6 1 H 7 L 7.5 0' }]);
+    assert.ok(await page.isHidden('#renderError'));
+    await key('Control+z'); // 메인 편집기에서 한 번에 되돌아간다
+    assert.deepEqual((await doc()).signal[1].wave, ['pw', { d: 'm 0 0 h 1 l 1 1' }]);
+    await tool('select');
+});
+
+await step('pw 그리기: 점·조절점·구간 이동, 끼워넣기, 모양 변경, 삭제, 실행 취소', async () => {
+    await load({ signal: [{ name: 'clk', wave: 'p.......' }, { name: 'vout', wave: ['pw', { d: 'M 0 0 H 2 Q 3 0 4 1 H 6' }] }] });
+    await pwOpen();
+    assert.ok(await page.locator('#pwModal [data-tool=select].on').count()); // 기존 경로는 선택 도구로 시작
+    await drag(await px(2, 0), await px(2, 0.5)); // 점 이동
+    assert.equal(await pwText(), 'M 0 0 L 2 0.5 Q 3 0.25 4 1 H 6');
+    await key('Control+z');
+    assert.equal(await pwText(), 'M 0 0 H 2 Q 3 0 4 1 H 6');
+    await key('Control+y');
+    assert.equal(await pwText(), 'M 0 0 L 2 0.5 Q 3 0.25 4 1 H 6');
+    await key('Control+z');
+    await drag(await px(3, 0), await px(2.5, 1)); // 곡선 조절점
+    assert.equal(await pwText(), 'M 0 0 H 2 Q 2.5 1 4 1 H 6');
+    await drag(await px(5, 1), await px(5, 0.5)); // 구간(4,1)-(6,1) 을 아래로
+    assert.equal(await pwText(), 'M 0 0 H 2 Q 2.5 0.75 4 0.5 H 6');
+    await settle();
+    const mid = await px(1, 0);
+    await page.mouse.dblclick(mid.x, mid.y); // 선 위 더블클릭: 점 끼워넣기
+    assert.equal((await pwPaths())[0].length, 5);
+    // 숫자 입력으로 정밀 이동
+    await page.locator('#pwModal .pw-side [data-f=y]').fill('1');
+    await page.locator('#pwModal .pw-side [data-f=y]').press('Tab');
+    assert.equal(await pwText(), 'M 0 0 L 1 1 L 2 0 Q 2.5 0.75 4 0.5 H 6');
+    // 화살표 키로 한 칸 이동
+    await page.locator('#pwModal .pw-svg').click({ position: { x: 5, y: 5 } }); // 빈 곳: 선택 해제
+    await settle();
+    await pwClick(1, 1);
+    await key('ArrowRight');
+    assert.equal(await pwText(), 'M 0 0 L 1.25 1 L 2 0 Q 2.5 0.75 4 0.5 H 6');
+    // 우클릭 메뉴로 구간 모양 변경
+    await pwClick(2, 0, { button: 'right' });
+    await menu('계단 구간으로');
+    assert.equal(await pwText(), 'M 0 0 L 1.25 1 H 2 V 0 Q 2.5 0.75 4 0.5 H 6');
+    // 선택한 점의 구간 모양을 툴바/패널에서 변경
+    await key('1');
+    assert.equal(await pwText(), 'M 0 0 L 1.25 1 L 2 0 Q 2.5 0.75 4 0.5 H 6');
+    await page.locator('#pwModal .pw-side [data-f=kind]').selectOption('Q');
+    assert.match(await pwText(), /^M 0 0 L 1\.25 1 Q 1\.625 1 2 0 Q/);
+    await shot('pw-select');
+    await key('Delete');
+    assert.equal(await pwText(), 'M 0 0 L 1.25 1 Q 2.5 0.75 4 0.5 H 6');
+    // 지우개: 구간을 지우면 선이 둘로 나뉘고, 점을 지우면 점만 빠진다
+    await key('e');
+    await pwClick(0.625, 0.5);
+    assert.equal(await pwText(), 'M 1.25 1 Q 2.5 0.75 4 0.5 H 6');
+    await pwClick(6, 0.5);
+    assert.equal(await pwText(), 'M 1.25 1 Q 2.5 0.75 4 0.5');
+    // Shift: 수평 고정, Alt: 스냅 해제
+    await key('p');
+    await pwClick(4, 0.5); // 끝점 클릭 → 이어 그리기
+    await settle();
+    await pwClick(6, 0.9, { modifiers: ['Shift'] });
+    assert.equal(await pwText(), 'M 1.25 1 Q 2.5 0.75 4 0.5 H 6');
+    await settle();
+    await pwClick(6.6, 0.3, { modifiers: ['Alt'] });
+    await key('Escape'); // 선 끝내기 (창은 닫히지 않음)
+    assert.equal(await page.locator('#pwModal').count(), 1);
+    assert.equal(await pwText(), 'M 1.25 1 Q 2.5 0.75 4 0.5 H 6 L 6.6 0.3');
+    await pwAct('cancel');
+    assert.equal(await page.locator('#pwModal').count(), 0);
+    assert.equal((await doc()).signal[1].wave[1].d, 'M 0 0 H 2 Q 3 0 4 1 H 6'); // 취소: 문서 그대로
+});
+
+await step('pw 그리기: 경로 텍스트 동기화, 프리셋, 편집 불가 경로, 우클릭 메뉴, hscale', async () => {
+    await load(PWDOC);
+    await clickAt(await pwPoint(), { button: 'right' });
+    await menu('pw 그리기');
+    await page.waitForSelector('#pwModal');
+    await pwAct('apply'); // 아무것도 안 바꾸고 적용: 원래 텍스트 유지, 실행 취소 기록도 없음
+    assert.deepEqual((await doc()).signal[1].wave, ['pw', { d: 'm 0 0 h 1 l 1 1' }]);
+    await pwOpen();
+    const ta = page.locator('#pwModal .pw-text');
+    await ta.fill('m 0,0 l 1 1 h 1 v -1 t 1 0');
+    assert.deepEqual((await pwPaths())[0].map((q) => [q.x, q.y, q.k || '']), [[0, 0, ''], [1, 1, 'L'], [2, 0, 'S'], [3, 0, 'Q']]);
+    assert.ok(await page.isHidden('#pwModal .pw-warn'));
+    await ta.fill('M 0 0 A 1 1 0 0 1 2 0');
+    assert.ok(await page.isVisible('#pwModal .pw-warn'));
+    assert.equal(await page.locator('#pwModal .pw-pt').count(), 0);
+    assert.equal(await page.locator('#pwModal .pw-preview svg').count(), 1); // 텍스트 그대로 미리보기는 됨
+    await pwAct('apply');
+    assert.equal((await doc()).signal[1].wave[1].d, 'M 0 0 A 1 1 0 0 1 2 0'); // 텍스트는 그대로 저장
+    await pwOpen();
+    assert.ok(await page.isVisible('#pwModal .pw-warn'));
+    for (const id of ['sine', 'triangle', 'saw', 'pulse', 'rcUp', 'rcDown']) {
+        await page.click(`#pwModal [data-preset=${id}]`);
+        assert.ok(await page.isHidden('#pwModal .pw-warn'));
+        assert.equal(await page.locator('#pwModal .pw-preview svg').count(), 1);
+    }
+    await page.locator('#pwModal .pw-period').fill('1');
+    await page.locator('#pwModal .pw-repeat').fill('3');
+    await page.click('#pwModal [data-preset=pulse]');
+    assert.equal(await pwText(), 'M 0 0 H 0.5 V 1 H 1 V 0 H 1.5 V 1 H 2 V 0 H 2.5 V 1 H 3 V 0');
+    await page.click('#pwModal [data-preset=sine]');
+    await shot('pw-preset');
+    await key('Control+Enter'); // 적용 단축키
+    assert.match((await doc()).signal[1].wave[1].d, /^M 0 0\.5 Q 0\.1592 1 0\.25 1 Q/);
+    assert.ok(await page.isHidden('#renderError'));
+    // hscale 2: 경로의 x 2 가 한 사이클이므로 눈금·스냅·프리셋이 그에 맞춰진다
+    await load({ signal: [{ name: 'clk', wave: 'p...' }, { name: 'v', wave: ['pw', { d: 'M 0 0 H 2' }] }], config: { hscale: 2 } });
+    await pwOpen();
+    await key('p');
+    await pwClick(2, 0); await settle(); // 끝점에서 이어 그리기
+    await pwClick(2.6, 1); await settle(); // 1/4 사이클 = x 0.5 단위로 스냅
+    await key('Enter');
+    assert.equal(await pwText(), 'M 0 0 H 2 L 2.5 1');
+    await page.locator('#pwModal .pw-period').fill('1');
+    await page.locator('#pwModal .pw-repeat').fill('1');
+    await page.click('#pwModal [data-preset=triangle]');
+    assert.equal(await pwText(), 'M 0 0 L 1 1 L 2 0');
+    await key('Escape'); // 그리는 선/선택이 없으면 Esc 로 닫힌다
+    assert.equal(await page.locator('#pwModal').count(), 0);
+    assert.equal((await doc()).signal[1].wave[1].d, 'M 0 0 H 2');
+    // 창이 열려 있는 동안 뒤쪽 편집기 단축키는 동작하지 않는다
+    await pwOpen();
+    await key('Delete'); await key('Control+a'); await key('x');
+    await pwAct('cancel');
+    assert.equal((await doc()).signal.length, 2);
+    assert.equal((await doc()).signal[0].wave, 'p...');
+});
+
 await step('콘솔 오류 없음', async () => { assert.deepEqual(errors, []); });
 
 await browser.close();
